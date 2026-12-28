@@ -623,7 +623,8 @@ function ServerSettings() {
   const { selectAgent, selectGlobalSearchMessage } = useNavigation();
   const { selectServer } = useServerSelection();
   const { setPendingAgentSelection } = useServerSwitch();
-  const { agentList, agentStatus } = useAgents();
+  const { agentList, agentStatus, studioProjects } = useAgents();
+  const providerProfiles = createMemo(() => [...agentList(), ...studioProjects()]);
   const { sidebarLayout } = useSidebar();
   const { setupState, saveSetup } = useSetup();
   const { setSkillsMarketplaceOpen, setPendingPluginSlug, setPendingPluginConnect } = useSettings();
@@ -902,14 +903,14 @@ function ServerSettings() {
         return Object.fromEntries(
           (agentStatus().providers ?? []).map((provider) => [
             provider.id,
-            agentList()
+            providerProfiles()
               .filter((agent) => agent.provider === provider.id)
               .map((agent) => agent.name),
           ]),
         );
       },
       get providerEndpointWaits() {
-        return endpointWaitAgentNames(agentStatus(), agentList());
+        return endpointWaitAgentNames(agentStatus(), providerProfiles());
       },
       get providerAccountUsers() {
         return Object.fromEntries(
@@ -918,7 +919,7 @@ function ServerSettings() {
             Object.fromEntries(
               (provider.accounts ?? []).map((account) => [
                 account.id,
-                agentList()
+                providerProfiles()
                   .filter(
                     (agent) => agent.provider === provider.id && isAgentAccount(agent.providerAccountId, account.id),
                   )

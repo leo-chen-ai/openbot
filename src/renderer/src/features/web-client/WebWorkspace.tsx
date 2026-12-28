@@ -275,6 +275,7 @@ import type { GlobalSearchRoutine } from "@openbot/ui/components/GlobalSearch";
 import type { AgentMessage, AgentProfile, ComposerThreadMessageMatch } from "@openbot/ui/data";
 import { accountUsageProviderRows } from "@openbot/ui/features/account/account-usage-view";
 import { computeAgentAvatarMoods } from "@openbot/ui/features/agents/agent-avatar-mood";
+import { toAgentProfile } from "@openbot/ui/features/agents/agent-profile";
 import {
   createFirstAgentDraft,
   type FirstAgentDraft,
@@ -1420,6 +1421,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     eventsEnabled() && workspace.state.capabilities.includes(WEBHOOK_DOMAIN_CAPABILITY);
   const routinesOnceEnabled = () => workspace.state.capabilities.includes(ROUTINES_ONCE_CAPABILITY);
   const routinesOnceTimezoneEnabled = () => workspace.state.capabilities.includes(ROUTINES_ONCE_TIMEZONE_CAPABILITY);
+  const providerProfiles = createMemo(() => [
+    ...workspace.profiles(),
+    ...workspace.state.studioProjects.map(toAgentProfile),
+  ]);
   const providerAdmin = createWebProviderSettings({
     server: () => (workspace.runtime.admin ? server() : undefined),
     request: hostRequest,
@@ -1427,7 +1432,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     setStatus,
     readStatus: () => workspace.runtime.status(),
     browser: workspace.runtime.browser,
-    agents: () => workspace.profiles(),
+    agents: providerProfiles,
     agentsChanged: () => workspace.shownAgents(),
   });
   onCleanup(

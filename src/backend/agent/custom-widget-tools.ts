@@ -402,12 +402,12 @@ function designInput(
     const decoded = decodedDesign(raw);
     if (isFailure(decoded)) return decoded;
     const entries = Object.entries(args.pictures ?? {});
-    if (entries.length > WIDGET_DESIGN_LIMITS.pictures)
-      return openBotToolFailure(`pictures can have at most ${WIDGET_DESIGN_LIMITS.pictures} pictures.`);
+    const used = widgetPictureKeys(decoded);
+    if (entries.length > WIDGET_DESIGN_LIMITS.pictures || used.size > WIDGET_DESIGN_LIMITS.pictures)
+      return openBotToolFailure(`A widget can have at most ${WIDGET_DESIGN_LIMITS.pictures} pictures.`);
     const read = yield* Effect.result(Effect.forEach(entries, ([key, path]) => readPictureFile(key, path, context)));
     if (Result.isFailure(read)) return openBotToolFailure(read.failure.reason);
     const files = read.success;
-    const used = widgetPictureKeys(decoded);
     const unused = files.filter((file) => !used.has(file.key)).map((file) => file.key);
     if (unused.length > 0)
       return designFailure("Some pictures are not used.", [

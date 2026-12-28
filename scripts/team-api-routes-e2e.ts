@@ -31882,6 +31882,38 @@ try {
       [refused, refusedPreview, notPicture, missingFamily],
     );
 
+    const withMoon = {
+      ...weatherDesign,
+      families: { ...weatherDesign.families, small: { type: "picture", picture: "moon" } },
+    };
+    const addMoon = await tool(
+      { action: "update", widgetId: designId, design: withMoon, pictures: { moon: skyPath } },
+      [bobId],
+    );
+    const thirdPicture = {
+      widgetId: designId,
+      design: { ...withMoon, families: { ...withMoon.families, medium: { type: "picture", picture: "sun" } } },
+      pictures: { sun: skyPath },
+    };
+    const previewThird = await tool({ action: "preview", ...thirdPicture }, [bobId]);
+    const addThird = await tool({ action: "update", ...thirdPicture }, [bobId]);
+    const afterThird = await read(bobToken);
+    const replaceMoon = await tool(
+      { action: "update", widgetId: designId, design: withMoon, pictures: { moon: skyPath } },
+      [bobId],
+    );
+    check(
+      "a widget counts retained pictures, refuses a third and still permits replacement by key",
+      addMoon.success &&
+        !previewThird.success &&
+        !addThird.success &&
+        JSON.stringify(addThird.result).includes("at most 2") &&
+        afterThird.status === 200 &&
+        widgetIds(afterThird).includes(designId) &&
+        replaceMoon.success,
+      [addMoon, previewThird, addThird, summary(afterThird), replaceMoon],
+    );
+
     const plainDesign = {
       ...weatherDesign,
       background: { gradient: ["#1E3A8A", "#0F172A"], angle: 180 },

@@ -10629,9 +10629,10 @@ try {
     });
     const runExternalTool = (
       configs: Array<typeof multiBankConfig>,
-      source: { app: "hindsight"; mcpServerId: string; bankId?: string },
+      source: { app: "hindsight" | "mem0"; mcpServerId: string; bankId?: string },
       tool: string,
       args: { text?: string; query?: string },
+      response = "ok",
     ) =>
       Effect.runPromise(
         handleExternalMemoryTool({
@@ -10647,11 +10648,11 @@ try {
           source,
           servers: {
             list: () => configs,
-            signIns: () => [],
+            signIns: () => (source.app === "mem0" ? [{ mcpServerId: source.mcpServerId, signedIn: true }] : []),
             redact: (value) => value,
             callTool: (_config, calledTool, calledArgs) => {
               externalToolCalls.push({ tool: calledTool, args: calledArgs });
-              return Effect.succeed({ result: { content: [{ type: "text", text: "ok" }] } });
+              return Effect.succeed({ result: { content: [{ type: "text", text: response }] } });
             },
           },
           redact: (value) => value,
@@ -10689,6 +10690,19 @@ try {
         !isValidMemoryAppUrl("http://localhost:8888/mcp#frag") &&
         isValidMemoryAppUrl("http://localhost:8888/mcp"),
       [localRemember, singleRemember, disabledRecall, externalToolCalls],
+    );
+    const mem0 = agentMemoryAppConfig("mem0", "agent-ada");
+    const rememberWithMem0 = (response: string) =>
+      runExternalTool([mem0], { app: "mem0", mcpServerId: mem0.id }, "remember", { text: "A fact" }, response);
+    const refused = await rememberWithMem0(JSON.stringify({ error: "Plan limit reached" }));
+    const accepted = await rememberWithMem0(JSON.stringify({ results: [{ memory: "An error message" }] }));
+    check(
+      "Mem0 reports a rejected write even when the MCP call succeeded",
+      !refused.success &&
+        refused.contentItems[0]?.text === JSON.stringify({ error: "Plan limit reached" }) &&
+        accepted.success &&
+        externalToolCalls.at(-1)?.tool === "add_memory",
+      [refused, accepted],
     );
     const adminOff = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
       token: adaToken,

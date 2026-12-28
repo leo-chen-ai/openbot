@@ -11,7 +11,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { redactSecrets } from "@openbot/logging";
 import { Effect, Result } from "effect";
 import type { McpToolArguments } from "../mcp-probe";
-import { type DynamicToolCallParams, isRecord } from "../protocol";
+import { type DynamicToolCallParams, getString, isRecord } from "../protocol";
 import type { AgentMcpServers } from "./mcp-tools";
 import { searchMemoriesArguments } from "./memory-tool-inputs";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "./openbot-tool-result";
@@ -85,6 +85,23 @@ function answerText(answer: unknown): string {
   return (texts.length > 0 ? texts.join("\n") : JSON.stringify(answer ?? null)).slice(0, EXTERNAL_MEMORY_RESULT_LIMIT);
 }
 
+function mem0WriteError(result: unknown): string | undefined {
+  if (!isRecord(result)) return;
+  const error = getString(result, "error")?.trim() || getString(result.structuredContent, "error")?.trim();
+  if (error) return error;
+  if (!Array.isArray(result.content)) return;
+  for (const item of result.content) {
+    const text = getString(item, "text");
+    if (!text) continue;
+    try {
+      const message = getString(JSON.parse(text), "error")?.trim();
+      if (message) return message;
+    } catch {
+      // Mem0 also returns plain text confirmations.
+    }
+  }
+}
+
 function requestCall(request: ExternalMemoryRequest, serverUrl: string): ExternalMemoryCall | OpenBotToolResponse {
   const { params, agentId, source, redact } = request;
   const singleBank = source.app === "hindsight" && hindsightSingleBankUrl(serverUrl);
@@ -132,6 +149,11 @@ export const handleExternalMemoryTool = Effect.fn("ExternalMemory.handleTool")(f
     return openBotToolFailure(redact(redactSecrets(servers.redact(profileToolErrorMessage(outcome.failure.cause)))));
   const answer = outcome.success;
   if ("error" in answer) return openBotToolFailure(redact(redactSecrets(answer.error)));
+  if (source.app === "mem0" && params.tool === "remember") {
+    const message = mem0WriteError(answer.result);
+    if (message)
+      return openBotToolFailure(redact(redactSecrets(servers.redact(message))).slice(0, EXTERNAL_MEMORY_RESULT_LIMIT));
+  }
   const text = redact(redactSecrets(answerText(answer.result)));
   const failed = isRecord(answer.result) && answer.result.isError === true;
   if (failed) return openBotToolFailure(text);
